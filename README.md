@@ -27,9 +27,11 @@ Blood's own `pkg/ui` is useful reference material, but its package manifest decl
 
 ## Repository map
 
-- `AGENTS.md` — mandatory engineering and contribution rules.
+- `AGENTS.md` — mandatory rules for every AI agent and contributor.
+- `docs/DECISIONS.md` — accepted, rejected, provisional, and open project decisions.
+- `docs/QUALITY_STANDARDS.md` — architecture, code quality, dependencies, testing, performance, and evidence standards.
 - `docs/RESEARCH.md` — Blood capability research and feasibility findings.
-- `docs/ARCHITECTURE.md` — proposed engine architecture and boundaries.
+- `docs/ARCHITECTURE.md` — proposed engine architecture and boundaries; not approved for implementation until feasibility passes.
 - `docs/BENCHMARK_PLAN.md` — benchmark methodology and acceptance criteria.
 - `docs/ROADMAP.md` — phases, gates and deliverables.
 - `benchmarks/` — benchmark cases and machine-readable results (to be added after feasibility).
@@ -44,15 +46,20 @@ Blood's own `pkg/ui` is useful reference material, but its package manifest decl
 
 ## Getting started
 
-Read the documents in `docs/` in this order:
+Read the project rules first, then the technical documents:
 
-1. [Research](docs/RESEARCH.md)
-2. [Architecture](docs/ARCHITECTURE.md)
-3. [Benchmark plan](docs/BENCHMARK_PLAN.md)
-4. [Roadmap](docs/ROADMAP.md)
+1. [Agent and contributor rules](AGENTS.md)
+2. [Decision log](docs/DECISIONS.md)
+3. [Quality and engineering standards](docs/QUALITY_STANDARDS.md)
+4. [Research](docs/RESEARCH.md)
+5. [Architecture proposal](docs/ARCHITECTURE.md)
+6. [Benchmark plan](docs/BENCHMARK_PLAN.md)
+7. [Roadmap](docs/ROADMAP.md)
 
 The Blood compiler version must be verified on the target development machine before a project toolchain pin or executable prototype is committed.
 
-## Decision policy
+## Decision and completion policy
 
-A phase advances only when its exit criteria are met, tests are repeatable, limitations are documented, and evidence is committed. If the strict language constraint makes a required platform capability impossible, stop and report the blocker rather than silently weakening the constraint.
+A phase advances only when its exit criteria are met, tests are repeatable, limitations are documented, and evidence is committed. Accepted or rejected decisions cannot be silently changed. If the strict language constraint makes a required platform capability impossible, stop and report the blocker rather than silently weakening the constraint.
+
+A task is not complete merely because code was written or compiled. Its acceptance criteria, required tests, documentation, and evidence must all be satisfied.
