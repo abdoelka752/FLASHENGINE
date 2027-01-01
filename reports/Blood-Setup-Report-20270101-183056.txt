@@ -1,0 +1,63 @@
+﻿[INFO] PowerShell version: 5.1.19041.7940 (Desktop)
+[INFO] Windows: Microsoft Windows NT 10.0.19045.0
+[INFO] 64-bit operating system: True
+[INFO] Process architecture: AMD64
+[INFO] Installing LLVM using Windows Package Manager (winget)...
+[INFO] Running: C:\Users\TAWAB\AppData\Local\Microsoft\WindowsApps\winget.exe install --id LLVM.LLVM --exact --accept-package-agreements --accept-source-agreements
+    Found LLVM [LLVM.LLVM] Version 23.1.7
+    This application is licensed to you by its owner.
+    Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
+    Downloading https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-win64.msi
+    Successfully verified installer hash
+    Starting package install...
+    Successfully installed
+clang --version:
+clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)
+Target: x86_64-pc-windows-msvc
+Thread model: posix
+InstalledDir: C:\Program Files\LLVM\bin
+Build config: +alloc:rpmalloc
+[OK] Clang found: C:\Program Files\LLVM\bin\clang.exe
+[OK] Linker found: C:\Program Files\LLVM\bin\lld-link.exe
+[WARN] MSVC C++ x64 tools were not detected. Blood installation may still succeed, but Windows native builds may fail. Install Visual Studio Build Tools with Desktop development with C++ and a Windows 10/11 SDK if required.
+[OK] Windows SDK registry entry detected.
+[INFO] Downloading official Blood installer...
+[INFO] Running official Blood installer for version 0.0.30...
+[OK] Blood executable: C:\Users\TAWAB\AppData\Local\Programs\Blood\bin\blood.exe
+blood --version: blood 0.0.30 (#29ac5249, store vintage #0a10e4f8)
+[OK] Blood version check passed: blood 0.0.30 (#29ac5249, store vintage #0a10e4f8)
+[INFO] Running: C:\Users\TAWAB\AppData\Local\Programs\Blood\bin\blood.exe new hello
+    created Blood package 'hello' in hello
+    Next steps:
+      cd hello
+      blood check
+      blood test
+      blood run
+[INFO] Running: C:\Users\TAWAB\AppData\Local\Programs\Blood\bin\blood.exe test
+    query-v2 test scope=workspace
+    hello.greets (depth 0, Direct) native
+    refused hello.greets: [lower] rejected emit: link exit 1: lld-link: error: could not open 'legacy_stdio_definitions.lib': no such file or directory
+    lld-link: error: could not open 'msvcrt.lib': no such file or directory
+    lld-link: error: could not open 'vcruntime.lib': no such file or directory
+    clang: error: linker command failed with exit code 1 (use -v to see invocation)
+    System.Management.Automation.RemoteException
+    hint: Windows SDK or MSVC CRT libraries were not found. Install Visual Studio Build Tools with the C++ desktop workload (`winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"`) or run from the `x64 Native Tools Command Prompt`. (link C:\Users\TAWAB\AppData\Local\Temp\.k2-test.blood-tmp-25480-7972383589826555471/selected.exe)
+    listed=0 picked=1 executed=0 passed=0 failed=0 skipped=0 refused=1
+[ERROR] blood test failed with exit code 2.
+FULL ERROR:
+blood test failed with exit code 2.
+At C:\Users\TAWAB\Documents\FLASHENGINE\scripts\setup-blood.ps1:69 char:28
++ ... de -ne 0) { throw ("{0} failed with exit code {1}." -f $Description,  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (blood test failed with exit code 2.:String) [], RuntimeException
+    + FullyQualifiedErrorId : blood test failed with exit code 2.
+ 
+
+
+========== SUMMARY ==========
+Requested Blood version: 0.0.30
+Warnings: 1
+WARNING: MSVC C++ x64 tools were not detected. Blood installation may still succeed, but Windows native builds may fail. Install Visual Studio Build Tools with Desktop development with C++ and a Windows 10/11 SDK if required.
+Failures: 1
+FAILURE: blood test failed with exit code 2.
+Finished: 2027-01-01 18:34:04
