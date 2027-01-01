@@ -28,6 +28,7 @@ Blood's own `pkg/ui` is useful reference material, but its package manifest decl
 ## Repository map
 
 - `AGENTS.md` — mandatory rules for every AI agent and contributor.
+- `docs/CHAT_CONTINUITY_PROMPT.md` — reusable prompt for continuing FLASHENGINE work in a new ChatGPT conversation.
 - `docs/DECISIONS.md` — accepted, rejected, provisional, and open project decisions.
 - `docs/QUALITY_STANDARDS.md` — architecture, code quality, dependencies, testing, performance, and evidence standards.
 - `docs/RESEARCH.md` — Blood capability research and feasibility findings.
