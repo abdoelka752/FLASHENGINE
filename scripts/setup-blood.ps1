@@ -2,8 +2,8 @@
 <#
 FLASHENGINE - Blood language setup and diagnostic
 Compatible with Windows PowerShell 5.1 and PowerShell 7.
-Installs LLVM when needed, installs pinned Blood version, then runs a smoke test.
-Does not install Visual Studio Build Tools automatically.
+Installs LLVM and Visual Studio C++ Build Tools when needed, installs pinned Blood version, then runs a smoke test.
+Writes diagnostic reports into the repository's reports directory.
 #>
 [CmdletBinding()]
 param([string]$BloodVersion = "0.0.30")
@@ -69,29 +69,76 @@ function Invoke-Native {
     if ($exitCode -ne 0) { throw ("{0} failed with exit code {1}." -f $Description, $exitCode) }
 }
 
+function Get-VsWherePath {
+    $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
+    $candidates = @()
+    if ($pf86) { $candidates += (Join-Path $pf86 "Microsoft Visual Studio\Installer\vswhere.exe") }
+    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles "Microsoft Visual Studio\Installer\vswhere.exe") }
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+    return $null
+}
+
+function Get-VsInstallPath {
+    $vswhere = Get-VsWherePath
+    if (-not $vswhere) { return $null }
+    $installPath = & $vswhere -latest -products "*" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
+    if ($LASTEXITCODE -eq 0 -and $installPath) { return ([string]$installPath).Trim() }
+    return $null
+}
+
 function Get-MsvcCompiler {
     $direct = Find-Executable -Name "cl.exe"
     if ($direct) { return $direct }
-    $pf86 = [Environment]::GetEnvironmentVariable("ProgramFiles(x86)")
-    $vswherePaths = @()
-    if ($pf86) { $vswherePaths += (Join-Path $pf86 "Microsoft Visual Studio\Installer\vswhere.exe") }
-    if ($env:ProgramFiles) { $vswherePaths += (Join-Path $env:ProgramFiles "Microsoft Visual Studio\Installer\vswhere.exe") }
-    foreach ($vswhere in $vswherePaths) {
-        if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
-            $installPath = & $vswhere -latest -products "*" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
-            if ($LASTEXITCODE -eq 0 -and $installPath) {
-                $toolsRoot = Join-Path $installPath "VC\Tools\MSVC"
-                if (Test-Path -LiteralPath $toolsRoot) {
-                    $versions = Get-ChildItem -LiteralPath $toolsRoot -Directory | Sort-Object Name -Descending
-                    foreach ($version in $versions) {
-                        $candidate = Join-Path $version.FullName "bin\Hostx64\x64\cl.exe"
-                        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
-                    }
-                }
-            }
+    $installPath = Get-VsInstallPath
+    if (-not $installPath) { return $null }
+    $toolsRoot = Join-Path $installPath "VC\Tools\MSVC"
+    if (Test-Path -LiteralPath $toolsRoot) {
+        $versions = Get-ChildItem -LiteralPath $toolsRoot -Directory | Sort-Object Name -Descending
+        foreach ($version in $versions) {
+            $candidate = Join-Path $version.FullName "bin\Hostx64\x64\cl.exe"
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
         }
     }
     return $null
+}
+
+function Initialize-MsvcEnvironment {
+    $installPath = Get-VsInstallPath
+    if (-not $installPath) { throw "Visual Studio Build Tools with the x64 C++ tools could not be located after installation." }
+    $vsDevCmd = Join-Path $installPath "Common7\Tools\VsDevCmd.bat"
+    if (-not (Test-Path -LiteralPath $vsDevCmd -PathType Leaf)) { throw "VsDevCmd.bat was not found in the Visual Studio installation." }
+
+    Write-Log "Loading the Visual Studio x64 native build environment..."
+    $command = 'call "' + $vsDevCmd + '" -no_logo -arch=x64 -host_arch=x64 && set'
+    $environmentOutput = @(& $env:ComSpec /d /s /c $command 2>&1)
+    $cmdExit = $LASTEXITCODE
+    if ($cmdExit -ne 0) { throw "VsDevCmd.bat failed with exit code $cmdExit." }
+
+    foreach ($lineObject in $environmentOutput) {
+        $line = [string]$lineObject
+        $separator = $line.IndexOf("=")
+        if ($separator -gt 0) {
+            $name = $line.Substring(0, $separator)
+            $value = $line.Substring($separator + 1)
+            if ($name -match "^[A-Za-z_][A-Za-z0-9_]*$") {
+                [Environment]::SetEnvironmentVariable($name, $value, "Process")
+            }
+        }
+    }
+
+    foreach ($library in @("msvcrt.lib", "vcruntime.lib", "legacy_stdio_definitions.lib")) {
+        $found = $false
+        foreach ($directory in ($env:LIB -split ";")) {
+            if ($directory -and (Test-Path -LiteralPath (Join-Path $directory $library) -PathType Leaf)) {
+                $found = $true
+                break
+            }
+        }
+        if (-not $found) { throw ("Required MSVC library was not found in LIB paths: " + $library) }
+        Write-Log ("MSVC library found: " + $library) "OK"
+    }
 }
 
 function Test-Clang {
@@ -122,10 +169,14 @@ function Save-Report {
     [System.IO.File]::WriteAllLines($Path, [string[]]$script:Log, [System.Text.Encoding]::UTF8)
 }
 
-$desktop = [Environment]::GetFolderPath("Desktop")
-if (-not $desktop -or -not (Test-Path -LiteralPath $desktop)) { $desktop = $env:TEMP }
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
-$reportPath = Join-Path $desktop ("Blood-Setup-Report-{0}.txt" -f $stamp)
+$projectRoot = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path -LiteralPath (Join-Path $projectRoot "AGENTS.md"))) {
+    $projectRoot = (Get-Location).Path
+}
+$reportsDirectory = Join-Path $projectRoot "reports"
+New-Item -ItemType Directory -Path $reportsDirectory -Force | Out-Null
+$reportPath = Join-Path $reportsDirectory ("Blood-Setup-Report-{0}.txt" -f $stamp)
 $workRoot = Join-Path $env:LOCALAPPDATA "Blood-Setup"
 New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
 
@@ -174,12 +225,26 @@ try {
     Write-Log ("Linker found: " + $lld) "OK"
 
     $msvc = Get-MsvcCompiler
-    if ($msvc) { Write-Log ("MSVC compiler found: " + $msvc) "OK" }
-    else {
-        $warning = "MSVC C++ x64 tools were not detected. Blood installation may still succeed, but Windows native builds may fail. Install Visual Studio Build Tools with Desktop development with C++ and a Windows 10/11 SDK if required."
-        $script:Warnings.Add($warning)
-        Write-Log $warning "WARN"
+    if (-not $msvc) {
+        $winget = Find-Executable -Name "winget.exe"
+        if (-not $winget) {
+            throw "MSVC C++ x64 tools are missing and winget.exe was not found. Install Microsoft Visual Studio Build Tools 2022 with the Desktop development with C++ workload, then rerun this script."
+        }
+        Write-Log "Installing Visual Studio 2022 Build Tools with the C++ x64 workload and recommended Windows SDK..."
+        Invoke-Native -FilePath $winget -Arguments @(
+            "install",
+            "--id", "Microsoft.VisualStudio.2022.BuildTools",
+            "--exact",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+            "--override", "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+        ) -Description "Visual Studio Build Tools installation"
+        Refresh-ProcessPath
+        $msvc = Get-MsvcCompiler
     }
+    if (-not $msvc) { throw "MSVC C++ x64 tools were not detected after the Visual Studio Build Tools installation." }
+    Write-Log ("MSVC compiler found: " + $msvc) "OK"
+    Initialize-MsvcEnvironment
 
     # Detect an installed Windows SDK without changing system-wide settings.
     $sdkFound = $false
