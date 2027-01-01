@@ -181,6 +181,30 @@ try {
         Write-Log $warning "WARN"
     }
 
+    # Detect an installed Windows SDK without changing system-wide settings.
+    $sdkFound = $false
+    $sdkRegistryRoots = @(
+        "HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots",
+        "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots"
+    )
+    foreach ($registryPath in $sdkRegistryRoots) {
+        if (Test-Path -LiteralPath $registryPath) {
+            $sdkProperties = Get-ItemProperty -LiteralPath $registryPath -ErrorAction SilentlyContinue
+            if ($sdkProperties -and ($sdkProperties.KitsRoot10 -or $sdkProperties.KitsRoot81)) {
+                $sdkFound = $true
+                break
+            }
+        }
+    }
+    if ($sdkFound) {
+        Write-Log "Windows SDK registry entry detected." "OK"
+    }
+    else {
+        $sdkWarning = "Windows 10/11 SDK was not detected in the standard registry locations. Some Windows-targeted builds may require installing a Windows SDK through Visual Studio Installer."
+        $script:Warnings.Add($sdkWarning)
+        Write-Log $sdkWarning "WARN"
+    }
+
     $installerPath = Join-Path $workRoot "blood-install-official.ps1"
     $installerUrl = "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1"
     Write-Log "Downloading official Blood installer..."
